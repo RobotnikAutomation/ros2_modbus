@@ -135,6 +135,13 @@ bool ModbusInterface::verifyIO()
     auto temp_map = m_IO_map;
     m_IO_map_guard.unlock();
 
+    m_memory_guard.lock();
+    const int nb_input_coils = m_memory.nb_input_coils;
+    const int nb_output_coils = m_memory.nb_output_coils;
+    const int nb_input_registers = m_memory.nb_input_registers;
+    const int nb_output_registers = m_memory.nb_output_registers;
+    m_memory_guard.unlock();
+
     for(auto &[key, structure]: temp_map)
     {
         if(structure.type != "input" && structure.type != "output")
@@ -146,6 +153,22 @@ bool ModbusInterface::verifyIO()
             return false;
         }
         else if(structure.address == -1)
+        {
+            return false;
+        }
+
+        int max_address = 0;
+        if (structure.type == "input" && structure.data_type == "digital") {
+            max_address = nb_input_coils;
+        } else if (structure.type == "output" && structure.data_type == "digital") {
+            max_address = nb_output_coils;
+        } else if (structure.type == "input" && structure.data_type == "analog") {
+            max_address = nb_input_registers;
+        } else {
+            max_address = nb_output_registers;
+        }
+
+        if(structure.address < 0 || structure.address >= max_address)
         {
             return false;
         }
@@ -257,6 +280,10 @@ void ModbusInterface::updateMemory()
 uint8_t ModbusInterface::getSingleInputCoil(int address)
 {
     m_memory_guard.lock();
+    if (address < 0 || address >= static_cast<int>(m_memory.input_coils.size())) {
+        m_memory_guard.unlock();
+        throw MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+    }
     uint8_t temp = m_memory.input_coils[address];
     m_memory_guard.unlock();
     return temp;
@@ -273,6 +300,10 @@ uint8_t ModbusInterface::getSingleInputCoil(int address)
 uint8_t ModbusInterface::getSingleOutputCoil(int address)
 {
     m_memory_guard.lock();
+    if (address < 0 || address >= static_cast<int>(m_memory.output_coils.size())) {
+        m_memory_guard.unlock();
+        throw MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+    }
     uint8_t temp = m_memory.output_coils[address];
     m_memory_guard.unlock();
     return temp;
@@ -306,6 +337,10 @@ bool ModbusInterface::setSingleOutputCoil(int address, uint8_t value)
 uint16_t ModbusInterface::getSingleInputRegister(int address)
 {
     m_memory_guard.lock();
+    if (address < 0 || address >= static_cast<int>(m_memory.input_registers.size())) {
+        m_memory_guard.unlock();
+        throw MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+    }
     uint16_t temp = m_memory.input_registers[address];
     m_memory_guard.unlock();
     return temp;
@@ -322,6 +357,10 @@ uint16_t ModbusInterface::getSingleInputRegister(int address)
 uint16_t ModbusInterface::getSingleOutputRegister(int address)
 {
     m_memory_guard.lock();
+    if (address < 0 || address >= static_cast<int>(m_memory.output_registers.size())) {
+        m_memory_guard.unlock();
+        throw MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+    }
     uint16_t temp = m_memory.output_registers[address];
     m_memory_guard.unlock();
     return temp;
